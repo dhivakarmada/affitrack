@@ -1,0 +1,119 @@
+# AffiTrack Platform Implementation Plan
+
+Build a production-ready affiliate tracking platform with Admin, Seller, and Marketer portals.
+
+## Proposed Changes
+
+### System Architecture
+```mermaid
+graph TD
+    User((User/Client)) -->|Visit Link| App[Next.js App]
+    App -->|API Request| APIRoutes[API Routes]
+    APIRoutes -->|Auth| JWT[JWT Store]
+    APIRoutes -->|Data| DB[(PostgreSQL)]
+    
+    subgraph "Logic Layer"
+        TE[Tracking Engine]
+        CE[Commission Engine]
+        AE[Analytics Engine]
+    end
+    
+    APIRoutes --> Logic[Logic Layer]
+    Logic --> DB
+```
+
+### Entity Relationship Diagram (ERD)
+```mermaid
+erDiagram
+    USER ||--o{ PRODUCT : creates
+    USER ||--o{ AFFILIATE_LINK : uses
+    PRODUCT ||--o{ AFFILIATE_LINK : generates
+    AFFILIATE_LINK ||--o{ EVENT : tracks
+    EVENT ||--o| COMMISSION : results_in
+    
+    USER {
+        string id PK
+        string email
+        string password_hash
+        enum role "admin, seller, marketer"
+    }
+    
+    PRODUCT {
+        string id PK
+        string seller_id FK
+        string name
+        float price
+        float commission_rate
+    }
+    
+    AFFILIATE_LINK {
+        string id PK
+        string marketer_id FK
+        string product_id FK
+        string short_code
+    }
+    
+    EVENT {
+        string id PK
+        string type "visit, atc, purchase"
+        string marketer_id FK
+        string product_id FK
+        string ip
+        string user_agent
+        float value
+        datetime created_at
+    }
+    
+    COMMISSION {
+        string id PK
+        string event_id FK
+        string marketer_id FK
+        string seller_id FK
+        float amount
+        string status "pending, paid"
+    }
+```
+
+### 1. Project Initialization
+- Initialize Next.js 14 with App Router, TailwindCSS, and ShadCN UI.
+- Setup project structure:
+    - `/app`: Pages and API routes.
+    - `/components`: UI library (ShadCN).
+    - `/lib`: Database, Auth utilities, Commission engine.
+    - `/hooks`: Custom React hooks.
+    - `/context`: Auth context.
+
+### 2. Database Schema (PostgreSQL)
+- `users`: id, email, password_hash, role (ENUM: admin, seller, marketer), timestamps.
+- `products`: id, seller_id, name, description, price, commission_rate, timestamps.
+- `affiliate_links`: id, marketer_id, product_id, short_code, timestamps.
+- `events`: id, type (visit, atc, purchase), marketer_id, product_id, ip, user_agent, referrer, value, status, timestamps.
+- `commissions`: id, event_id, marketer_id, seller_id, amount, status (pending, paid), timestamps.
+
+### 3. Core Modules
+- **Auth**: JWT based with refresh tokens. RBAC via Next.js Middleware.
+- **Tracking Engine**:
+    - Cookie-based attribution (30 days).
+    - IP/User-agent logging for fraud detection.
+    - Cooldown period for repeated clicks.
+- **Commission Engine**:
+    - Multi-tier resolution (Marketer override > Product override > Seller default > Platform 10%).
+- **Analytics Engine**:
+    - Daily/Monthly aggregations for performance.
+    - Real-time event log viewer.
+
+### 4. Dashboards
+- **Admin**: Global metrics, User management, Fraud monitoring.
+- **Seller**: Product CRUD, Seller performance, Marketer ranking.
+- **Marketer**: Link generation, Commission tracking, Earnings.
+
+## Verification Plan
+
+### Automated Tests
+- API route testing for Auth and Tracking.
+- Mock tracking events and verify commission calculations.
+
+### Manual Verification
+- Simulate user journey: Visit link -> Add to Cart -> Purchase.
+- Verify dashboard updates in real-time.
+- Verify role-based access limits.
