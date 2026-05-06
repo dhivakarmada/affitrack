@@ -153,12 +153,7 @@ Contributions are what make the open-source community such an amazing place to l
 
 ---
 
-## 📄 License
-Distributed under the MIT License. See `LICENSE` for more information.
-
----
-
 ## ✉️ Contact
-**Your Name** - [@yourtwitter](https://twitter.com/yourtwitter) - email@example.com
+**Your Name** - Mada Dhivakar - email@example.com
 
-**Project Link**: [https://github.com/your-username/affitrack](https://github.com/your-username/affitrack)
+**Project Link**: [https://github.com/dhivakarmada/affitrack](https://github.com/dhivakarmada/affitrack)
