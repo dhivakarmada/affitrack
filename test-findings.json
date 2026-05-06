@@ -1,0 +1,46 @@
+[
+  {
+    "time": "2026-02-21T05:02:58.748Z",
+    "msg": "--- TEST START ---"
+  },
+  {
+    "time": "2026-02-21T05:02:58.750Z",
+    "msg": "Step 1: Visiting affiliate link..."
+  },
+  {
+    "time": "2026-02-21T05:02:59.021Z",
+    "msg": ">> Tracking Request: http://localhost:3001/api/track/visit?product_id=test-shoes-101&marketer_id=cmlvs93nq0002spem711tken0"
+  },
+  {
+    "time": "2026-02-21T05:02:59.034Z",
+    "msg": "<< Tracking Response: 200"
+  },
+  {
+    "time": "2026-02-21T05:03:01.618Z",
+    "msg": "✅ Cookie found: cmlvs93nq0002spem711tken0"
+  },
+  {
+    "time": "2026-02-21T05:03:01.632Z",
+    "msg": "✅ Visit DB verified"
+  },
+  {
+    "time": "2026-02-21T05:03:01.636Z",
+    "msg": "Step 2: Add To Cart..."
+  },
+  {
+    "time": "2026-02-21T05:03:03.748Z",
+    "msg": "✅ ATC DB verified"
+  },
+  {
+    "time": "2026-02-21T05:03:03.751Z",
+    "msg": "Step 3: Purchase..."
+  },
+  {
+    "time": "2026-02-21T05:03:05.892Z",
+    "msg": "✅ Purchase DB verified. Amt: 1000"
+  },
+  {
+    "time": "2026-02-21T05:03:05.895Z",
+    "msg": "--- TEST SUCCESSFUL ---"
+  }
+]

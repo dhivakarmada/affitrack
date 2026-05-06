@@ -1,0 +1,351 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../../../node_modules/@prisma/client-sqlite"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+// Role, ProductStatus, PaymentStatus, PayoutStatus are now handled as Strings in SQLite
+
+model User {
+  id         String   @id @default(cuid())
+  name       String
+  email      String   @unique
+  password   String
+  role       String
+  avatarUrl  String?  @map("avatar_url")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+  isVerified Boolean  @default(false) @map("is_verified")
+  status     String   @default("active") // active, blocked
+
+  // Marketer Unique ID (auto-generated MKT_XXXXXX for marketers)
+  marketerId String?  @unique @map("marketer_id")
+  sellerId   String?  @unique @map("seller_id")
+
+  // Contact fields
+  phone      String?  @map("phone")
+  altPhone   String?  @map("alt_phone")
+  altEmail   String?  @map("alt_email")
+
+  sessions       Session[]
+  refreshTokens  RefreshToken[]
+  passwordResets PasswordReset[]
+  securityLogs   SecurityLog[]
+
+  // Commission Engine Fields
+  customCommissionRate   Float? @map("custom_commission_rate")
+  defaultCommissionRate  Float? @map("default_commission_rate")
+  salesCount             Int      @default(0) @map("sales_count")
+
+  // Marketer payment details (UPI / Bank)
+  upiId       String?  @map("upi_id")
+  bankName    String?  @map("bank_name")
+  bankAccount String?  @map("bank_account")
+  bankIfsc    String?  @map("bank_ifsc")
+
+  products       Product[]
+  affiliateLinks AffiliateLink[]
+  visits         Visit[]
+  addToCarts     AddToCart[]
+  purchases      Purchase[]
+  commissions    Commission[]
+
+  // Seller-Marketer relationships
+  sellerMarketersAsSeller   SellerMarketer[] @relation("SellerInSM")
+  sellerMarketersAsMarketer SellerMarketer[] @relation("MarketerInSM")
+
+  // Payment requests
+  paymentRequestsAsMarketer PaymentRequest[] @relation("MarketerPayReq")
+  paymentRequestsAsSeller   PaymentRequest[] @relation("SellerPayReq")
+
+  // Subscriptions (seller only)
+  subscriptions SellerSubscription[]
+
+  @@index([email])
+  @@index([role])
+  @@index([marketerId])
+  @@map("users")
+}
+
+model Product {
+  id          String        @id @default(cuid())
+  sellerId    String        @map("seller_id")
+  name        String
+  description String?
+  price       Float         @default(0)
+  imageUrl    String?       @map("image_url")
+  websiteUrl  String?       @map("website_url")
+  commissionType  String    @default("none") @map("commission_type")  // none, percent, flat
+  commissionValue Float?    @map("commission_value")
+  status      String @default("active")
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+
+  // Commission Engine Fields
+  productCommissionRate Float? @map("product_commission_rate")
+  fixedCommissionAmount Float? @map("fixed_commission_amount")
+
+  seller         User            @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  affiliateLinks AffiliateLink[]
+  visits         Visit[]
+  addToCarts     AddToCart[]
+  purchases      Purchase[]
+
+  @@index([sellerId])
+  @@index([status])
+  @@map("products")
+}
+
+model AffiliateLink {
+  id         String   @id @default(cuid())
+  marketerId String   @map("marketer_id")
+  productId  String   @map("product_id")
+  uniqueCode String   @unique @map("unique_code")
+  fullLink   String   @map("full_link")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  marketer User    @relation(fields: [marketerId], references: [id], onDelete: Cascade)
+  product  Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([marketerId])
+  @@index([productId])
+  @@index([uniqueCode])
+  @@map("affiliate_links")
+}
+
+model Visit {
+  id         String   @id @default(cuid())
+  marketerId String   @map("marketer_id")
+  productId  String   @map("product_id")
+  ipAddress  String?  @map("ip_address")
+  userAgent  String?  @map("user_agent")
+  deviceType String?  @map("device_type")
+  referrer   String?
+  createdAt  DateTime @default(now()) @map("created_at")
+  expiresAt  DateTime @map("expires_at") // 24 hours from creation
+
+  marketer User    @relation(fields: [marketerId], references: [id], onDelete: Cascade)
+  product  Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  // Direct relationships for tracking integrity
+  addToCarts AddToCart[]
+  purchases  Purchase[]
+
+  @@index([marketerId])
+  @@index([productId])
+  @@index([createdAt])
+  @@map("visits")
+}
+
+model AddToCart {
+  id         String   @id @default(cuid())
+  marketerId String   @map("marketer_id")
+  productId  String   @map("product_id")
+  clickId    String?  @map("click_id")
+  sessionId  String?  @map("session_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  marketer User    @relation(fields: [marketerId], references: [id], onDelete: Cascade)
+  product  Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  click    Visit?  @relation(fields: [clickId], references: [id], onDelete: SetNull)
+
+  @@index([marketerId])
+  @@index([productId])
+  @@index([clickId])
+  @@index([createdAt])
+  @@map("add_to_cart")
+}
+
+model Purchase {
+  id            String        @id @default(cuid())
+  marketerId    String?       @map("marketer_id")
+  productId     String        @map("product_id")
+  clickId       String?       @map("click_id")
+  orderId       String        @unique @map("order_id")
+  amount        Float
+  commission    Float
+  paymentStatus String @default("pending") @map("payment_status")
+  createdAt     DateTime      @default(now()) @map("created_at")
+
+  marketer    User?         @relation(fields: [marketerId], references: [id], onDelete: SetNull)
+  product     Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  click       Visit?       @relation(fields: [clickId], references: [id], onDelete: SetNull)
+  commissions Commission[]
+
+  @@index([orderId])
+  @@index([marketerId])
+  @@index([productId])
+  @@index([clickId])
+  @@map("purchases")
+}
+
+model Commission {
+  id               String       @id @default(cuid())
+  marketerId       String       @map("marketer_id")
+  purchaseId       String       @map("purchase_id")
+  productId        String       @map("product_id")
+  orderId          String       @map("order_id")
+  
+  amount           Float
+  baseRate         Float?     @map("base_rate")
+  finalRate        Float?     @map("final_rate")
+  commissionAmount Float      @map("commission_amount")
+  bonusAmount      Float      @default(0) @map("bonus_amount")
+  
+  
+  payoutStatus     String @default("unpaid") @map("payout_status")
+  isSuspicious     Boolean      @default(false) @map("is_suspicious")
+  fraudReason      String?      @map("fraud_reason")
+  
+  createdAt        DateTime     @default(now()) @map("created_at")
+  updatedAt        DateTime     @updatedAt @map("updated_at")
+
+  marketer User     @relation(fields: [marketerId], references: [id], onDelete: Cascade)
+  purchase Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+
+  @@index([marketerId])
+  @@index([payoutStatus])
+  @@index([orderId])
+  @@map("commissions")
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  token     String   @unique
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([token])
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model PasswordReset {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  token     String   @unique
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([token])
+  @@map("password_resets")
+}
+
+model Session {
+  id         String   @id @default(cuid())
+  userId     String   @map("user_id")
+  ipAddress  String?  @map("ip_address")
+  userAgent  String?  @map("user_agent")
+  device     String?
+  lastActive DateTime @default(now()) @map("last_active")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model PlatformSettings {
+  id                    String   @id @default("global")
+  globalCommissionRate Float  @default(0.10) @map("global_commission_rate")
+  cookieLifespanDays   Int      @default(30) @map("cookie_lifespan_days")
+  loginAttemptsLimit   Int      @default(5) @map("login_attempts_limit")
+  sessionTimeoutMins   Int      @default(60) @map("session_timeout_mins")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  @@map("platform_settings")
+}
+
+model SecurityLog {
+  id         String   @id @default(cuid())
+  userId     String?  @map("user_id")
+  action     String   // LOGIN, LOGOUT, SUSPENSION, RESET_PASSWORD, FRAUD_ALERT
+  ipAddress  String?  @map("ip_address")
+  userAgent  String?  @map("user_agent")
+  details    String?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([action])
+  @@index([createdAt])
+  @@map("security_logs")
+}
+
+model SellerMarketer {
+  id         String   @id @default(cuid())
+  sellerId   String   @map("seller_id")
+  marketerId String   @map("marketer_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  seller   User @relation("SellerInSM", fields: [sellerId], references: [id], onDelete: Cascade)
+  marketer User @relation("MarketerInSM", fields: [marketerId], references: [id], onDelete: Cascade)
+
+  @@unique([sellerId, marketerId])
+  @@index([sellerId])
+  @@index([marketerId])
+  @@map("seller_marketers")
+}
+
+model PaymentRequest {
+  id         String   @id @default(cuid())
+  marketerId String   @map("marketer_id")
+  sellerId   String   @map("seller_id")
+  amount     Float
+  status     String   @default("pending") // pending, approved, rejected, completed
+  note       String?
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  marketer User @relation("MarketerPayReq", fields: [marketerId], references: [id], onDelete: Cascade)
+  seller   User @relation("SellerPayReq", fields: [sellerId], references: [id], onDelete: Cascade)
+
+  @@index([marketerId])
+  @@index([sellerId])
+  @@index([status])
+  @@map("payment_requests")
+}
+
+model SubscriptionPlan {
+  id          String   @id @default(cuid())
+  name        String
+  price       Float
+  maxLinks    Int      @default(10) @map("max_links")
+  features    String?  // JSON string of feature list
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  subscriptions SellerSubscription[]
+
+  @@map("subscription_plans")
+}
+
+model SellerSubscription {
+  id        String   @id @default(cuid())
+  sellerId  String   @map("seller_id")
+  planId    String   @map("plan_id")
+  status    String   @default("active") // active, expired, cancelled
+  startDate DateTime @default(now()) @map("start_date")
+  endDate   DateTime? @map("end_date")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  seller User             @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  plan   SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@index([sellerId])
+  @@index([planId])
+  @@index([status])
+  @@map("seller_subscriptions")
+}

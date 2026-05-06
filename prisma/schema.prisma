@@ -1,0 +1,121 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  SELLER
+  MARKETER
+}
+
+enum EventType {
+  VISIT
+  ATC
+  PURCHASE
+}
+
+enum CommissionStatus {
+  PENDING
+  PAID
+  CANCELLED
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  passwordHash  String
+  name          String?
+  role          Role      @default(MARKETER)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  products       Product[]       @relation("SellerProducts")
+  affiliateLinks AffiliateLink[] @relation("MarketerLinks")
+  commissions    Commission[]    @relation("MarketerCommissions")
+  refreshTokens  RefreshToken[]
+}
+
+model Product {
+  id             String   @id @default(cuid())
+  name           String
+  description    String?
+  price          Float
+  image          String?
+  commissionRate Float    @default(10) // Percentage
+  sellerId       String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Relations
+  seller         User            @relation("SellerProducts", fields: [sellerId], references: [id])
+  affiliateLinks AffiliateLink[]
+  events         Event[]
+}
+
+model AffiliateLink {
+  id         String   @id @default(cuid())
+  shortCode  String   @unique
+  marketerId String
+  productId  String
+  createdAt  DateTime @default(now())
+
+  // Relations
+  marketer   User     @relation("MarketerLinks", fields: [marketerId], references: [id])
+  product    Product  @relation("productId", fields: [productId], references: [id])
+  events     Event[]
+}
+
+model Event {
+  id              String    @id @default(cuid())
+  type            EventType
+  marketerId      String
+  productId       String
+  affiliateLinkId String?
+  ip              String?
+  userAgent       String?
+  referrer        String?
+  value           Float?    // Revenue for purchase
+  isFraud         Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+
+  // Relations
+  product         Product        @relation(fields: [productId], references: [id])
+  affiliateLink   AffiliateLink? @relation(fields: [affiliateLinkId], references: [id])
+  commission      Commission?
+}
+
+model Commission {
+  id         String           @id @default(cuid())
+  eventId    String           @unique
+  marketerId String
+  sellerId   String
+  amount     Float
+  status     CommissionStatus @default(PENDING)
+  createdAt  DateTime         @default(now())
+
+  // Relations
+  event      Event            @relation(fields: [eventId], references: [id])
+  marketer   User             @relation("MarketerCommissions", fields: [marketerId], references: [id])
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
