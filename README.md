@@ -154,6 +154,6 @@ Contributions are what make the open-source community such an amazing place to l
 ---
 
 ## ✉️ Contact
-**Your Name** - Mada Dhivakar - email@example.com
+**Your Name** - Mada Dhivakar - dhivakarmada@gmail.com
 
 **Project Link**: [https://github.com/dhivakarmada/affitrack](https://github.com/dhivakarmada/affitrack)
